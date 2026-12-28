@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ماس للعطور — Mas. Fragrances</title>
 <meta name="description" content="ماس للعطور: إكستريه دو بارفان مستوحى من أفخم العطور العالمية، عطور بيت، وشحن لكل محافظات مصر مع الدفع عند الاستلام.">
 <meta name="theme-color" content="#ffffff">
@@ -923,6 +923,18 @@ body.route-admin .tabbar,body.route-admin .wa-fab{display:none!important}
 body.route-admin{background:#faf8f3}
 body.route-admin #app{min-height:100vh}
 
+/* ---------- إصلاحات ---------- */
+.a-toolbar input,.a-toolbar select{background:#fff!important;color:#14110d!important;border:1px solid var(--line)!important;border-radius:10px}
+.a-toolbar input::placeholder{color:#948b7e}
+.tag-mini,.vbadge{white-space:nowrap}
+.disc{background:#1f6b3a;color:#fff;border-radius:999px;padding:2px 7px;font-size:10.5px;font-weight:800;margin-inline-start:6px;vertical-align:middle}
+
+.pcard2-row>div{display:flex;align-items:baseline;gap:5px;flex-wrap:wrap;min-width:0}
+.pcard2-row .price-now{white-space:nowrap}
+.price-was{white-space:nowrap;font-size:10.5px}
+.disc{margin-inline-start:0}
+.sort-row select{appearance:auto;-webkit-appearance:auto;background:#fff;color:#14110d;border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-size:13px}
+
 </style>
 </head>
 <body>
@@ -1058,7 +1070,7 @@ const SEED = {
     hours: 'يوميًا من 12 م إلى 12 ص',
     announcement: 'شحن لكل محافظات مصر · الدفع عند الاستلام · خصم 10% بكود MAS10',
     showPrices: true,
-    currency: 'ج.م',
+    currency: 'EGP',
     freeShippingOver: 1200,
     shipping: { cairo: 60, giza: 60, alex: 60, delta: 70, upper: 90, remote: 110 },
     coupon: { code: 'MAS10', type: 'percent', value: 10, minTotal: 0, active: true },
@@ -1430,6 +1442,7 @@ function loadDb() {
     products: Array.isArray(saved.products) ? saved.products : clone(SEED.products),
     orders: Array.isArray(saved.orders) ? saved.orders : []
   };
+  if (db.settings.currency === 'ج.م' || db.settings.currency === 'م.ج') db.settings.currency = 'EGP';
 }
 
 function persist() {
@@ -1709,7 +1722,7 @@ function card(p) {
     <a class="pcard2-media" href="#/p/${encodeURIComponent(p.id)}" aria-label="${esc(p.name)}">
       <img src="${esc(shot(p))}" alt="${esc(p.name)} — ${esc(p.nameAr || '')}">
       <span class="vbadge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg>موثّق</span>
-      ${p.badge ? `<span class="tag-mini">${esc(p.badge)}</span>` : (p.stock > 0 && p.stock <= 3 ? '<span class="tag-mini">آخر قطع</span>' : '')}
+      ${p.stock === 0 ? '<span class="tag-mini">نفذ المخزون</span>' : (p.badge ? `<span class="tag-mini">${esc(p.badge)}</span>` : (p.stock > 0 && p.stock <= 3 ? '<span class="tag-mini">آخر قطع</span>' : ''))}
     </a>
     <div class="pcard2-body">
       <div class="inspired">مستوحى من <b>${esc(p.inspiredBy || 'تركيبة ماس')}</b></div>
@@ -1718,7 +1731,7 @@ function card(p) {
         <div class="pcard2-sub">${esc(p.name)} · ${esc(String(p.size))} مل</div>
       </a>
       <div class="pcard2-row">
-        <div><span class="price-now">${esc(price)}</span>${was ? `<span class="price-was">${money(p.oldPrice)}</span>` : ''}</div>
+        <div><span class="price-now">${esc(price)}</span>${was ? `<span class="price-was">${money(p.oldPrice)}</span><span class="disc">-${Math.round((1 - p.price / p.oldPrice) * 100)}%</span>` : ''}</div>
         <button class="add-mini" data-add="${esc(p.id)}" aria-label="أضف ${esc(p.name)} للسلة">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
         </button>
@@ -2064,7 +2077,7 @@ function product(id) {
         <h1>${esc(p.nameAr || p.name)} <span style="font-family:var(--f-en);font-size:.62em;color:var(--muted);font-weight:600">| ${esc(p.name)}</span></h1>
         <div class="pdp-insp">مستوحى من <b>${esc(p.inspiredBy || 'تركيبة ماس الخاصة')}</b> · ${esc(catLabel(p.cat))}</div>
         <div class="pdp-rate"><span class="stars">★★★★★</span> <span>${rating(p)} · ${esc(p.family || '')}</span></div>
-        <div class="pdp-price"><b>${esc(price)}</b>${p.oldPrice && p.oldPrice > p.price && !hide ? `<s>${money(p.oldPrice)}</s>` : ''}${hide ? '' : '<em>شامل الضريبة</em>'}</div>
+        <div class="pdp-price"><b>${esc(price)}</b>${p.oldPrice && p.oldPrice > p.price && !hide ? `<s>${money(p.oldPrice)}</s><span class="disc">-${Math.round((1 - p.price / p.oldPrice) * 100)}%</span>` : ''}${hide ? '' : '<em>شامل الضريبة</em>'}</div>
         <p class="pdp-desc">${esc(p.desc || '')}</p>
 
         <div class="sizes">
