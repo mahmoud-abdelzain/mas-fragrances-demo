@@ -998,6 +998,9 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
 .promo-tile em{font-style:normal;font-size:12.5px;font-weight:800;color:var(--gold-3)}
 @media(max-width:900px){.homeband-grid{grid-template-columns:1fr 1fr}.promo-tile{grid-column:1/-1}}
 
+/* علامة العملة: عنصر مستقل بتجاهل bidi عشان تتعرض «ج.م» بالترتيب المقروء */
+.cur{direction:ltr;unicode-bidi:bidi-override;display:inline-block;font-family:var(--f-ar);font-weight:inherit}
+
 </style>
 </head>
 <body>
@@ -1692,6 +1695,12 @@ function money(n) {
   if (n === null || n === undefined || isNaN(n)) return '—';
   return new Intl.NumberFormat('en-US').format(Math.round(n)) + ' ' + (db ? db.settings.currency : 'ج.م');
 }
+/* نسخة HTML: علامة العملة في عنصر مستقل بـ bidi-override عشان تتعرض «ج.م» بالترتيب المقروء */
+function moneyHTML(n) {
+  if (n === null || n === undefined || isNaN(n)) return '—';
+  const cur = db ? db.settings.currency : 'ج.م';
+  return new Intl.NumberFormat('en-US').format(Math.round(n)) + ' <span class="cur">' + cur + '</span>';
+}
 function priceText(p) {
   if (!db.settings.showPrices) return 'اطلب السعر';
   return money(p.price);
@@ -1785,6 +1794,7 @@ function perfLine(p) {
   return `<div class="perf"><span><b>ثبات</b> ${esc(p.longevity || '8–12 ساعة')}</span><span class="sep">·</span><span><b>فوحان</b> ${esc(p.sillage || 'متوسط–قوي')}</span></div>`;
 }
 function unitOf(p) { return p.unit || 'مل'; }
+function priceHTML(p) { return getSettings().showPrices ? moneyHTML(p.price) : 'اطلب السعر'; }
 function tierNotes(p) {
   const t = String(p.notes || '').split('/').map(s => s.trim());
   return { top: t[0] || '', mid: t[1] || '', base: t[2] || '' };
@@ -1796,8 +1806,7 @@ function catLabel(id) {
 
 /* ---------- كارت المنتج ---------- */
 function card(p) {
-  const price = priceText(p);
-  const hide = price === 'اطلب السعر';
+  const hide = !getSettings().showPrices;
   const was = p.oldPrice && p.oldPrice > p.price && !hide;
   return `<article class="pcard2">
     <a class="pcard2-media" href="#/p/${encodeURIComponent(p.id)}" aria-label="${esc(p.name)}">
@@ -1813,7 +1822,7 @@ function card(p) {
         <div class="pcard2-sub">${esc(p.name)} · ${esc(String(p.size))} ${esc(unitOf(p))}</div>
       </a>
       <div class="pcard2-row">
-        <div><span class="price-now">${esc(price)}</span>${was ? `<span class="price-was">${money(p.oldPrice)}</span><span class="disc">-${Math.round((1 - p.price / p.oldPrice) * 100)}%</span>` : ''}</div>
+        <div><span class="price-now">${priceHTML(p)}</span>${was ? `<span class="price-was">${moneyHTML(p.oldPrice)}</span><span class="disc">-${Math.round((1 - p.price / p.oldPrice) * 100)}%</span>` : ''}</div>
         <button class="add-mini" data-add="${esc(p.id)}" aria-label="أضف ${esc(p.name)} للسلة">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
         </button>
@@ -2181,8 +2190,7 @@ function product(id) {
   const p = getProduct(id);
   if (!p) return { html: `<div class="wrap sect"><div class="so-box" style="text-align:center;padding:40px"><b>العطر مش موجود</b><p style="color:var(--muted);margin-top:8px">يمكن اللينك قديم.</p><a class="btn-gold" style="display:inline-block;margin-top:14px;padding:12px 20px;border-radius:999px" href="#/shop">كل العطور</a></div></div>` };
   const s = getSettings();
-  const price = priceText(p);
-  const hide = price === 'اطلب السعر';
+  const hide = !getSettings().showPrices;
   const t = tierNotes(p);
   const fams = String(p.family || '').split(/[\s،,]+/).filter(Boolean);
   const related = getProducts().filter(x => x.id !== p.id && (x.cat === p.cat || x.family === p.family)).slice(0, 4);
@@ -2208,7 +2216,7 @@ function product(id) {
         <div class="pdp-insp">مستوحى من <b>${esc(p.inspiredBy || 'تركيبة ماس الخاصة')}</b> · ${esc(catLabel(p.cat))}</div>
         ${noteDots(p)}
         ${perfLine(p)}
-        <div class="pdp-price"><b>${esc(price)}</b>${p.oldPrice && p.oldPrice > p.price && !hide ? `<s>${money(p.oldPrice)}</s><span class="disc">-${Math.round((1 - p.price / p.oldPrice) * 100)}%</span>` : ''}${hide ? '' : '<em>شامل الضريبة</em>'}</div>
+        <div class="pdp-price"><b>${priceHTML(p)}</b>${p.oldPrice && p.oldPrice > p.price && !hide ? `<s>${moneyHTML(p.oldPrice)}</s><span class="disc">-${Math.round((1 - p.price / p.oldPrice) * 100)}%</span>` : ''}${hide ? '' : '<em>شامل الضريبة</em>'}</div>
         <p class="pdp-desc">${esc(p.desc || '')}</p>
 
         <div class="sizes">
@@ -2302,24 +2310,24 @@ function cart() {
             </div>
             <button class="cart-remove" data-remove="${esc(l.product.id)}">امسح من السلة</button>
           </div>
-          <div class="cart-right">${s.showPrices ? money(l.lineTotal) : '—'}</div>
+          <div class="cart-right">${s.showPrices ? moneyHTML(l.lineTotal) : '—'}</div>
         </div>`).join('')}
         <a class="btn btn-ghost btn-sm" style="margin-top:18px" href="#/shop">${icon('arrow')} كمّل تسوّق</a>
       </div>
 
       <aside class="summary">
         <h3>ملخص الطلب</h3>
-        <div class="sum-row"><span>الإجمالي قبل الشحن</span><b>${s.showPrices ? money(t.subtotal) : 'يُحدد على واتساب'}</b></div>
+        <div class="sum-row"><span>الإجمالي قبل الشحن</span><b>${s.showPrices ? moneyHTML(t.subtotal) : 'يُحدد على واتساب'}</b></div>
         <div class="sum-row"><span>الشحن</span><b>${t.subtotal >= s.freeShippingOver ? 'مجاني' : 'يُحدد حسب المحافظة'}</b></div>
-        ${t.discount ? `<div class="sum-row"><span>الخصم (${esc(t.code)})</span><b style="color:var(--ok)">-${money(t.discount)}</b></div>` : ''}
+        ${t.discount ? `<div class="sum-row"><span>الخصم (${esc(t.code)})</span><b style="color:var(--ok)">-${moneyHTML(t.discount)}</b></div>` : ''}
         <div class="coupon">
           <input id="couponInput" placeholder="كود خصم" value="${esc(getCart().coupon || '')}" aria-label="كود خصم">
           <button id="couponBtn">تطبيق</button>
         </div>
         <div id="couponNote"></div>
-        <div class="sum-total"><span>الإجمالي</span><span>${s.showPrices ? money(t.total) : 'على واتساب'}</span></div>
+        <div class="sum-total"><span>الإجمالي</span><span>${s.showPrices ? moneyHTML(t.total) : 'على واتساب'}</span></div>
         <a class="btn btn-gold btn-block" style="margin-top:14px" href="#/checkout">${icon('check')} إتمام الطلب</a>
-        <div class="note-box">الشحن بيتحسب في صفحة الدفع بعد ما تختار المحافظة. ${s.freeShippingOver ? `الشحن مجاني للطلبات فوق ${money(s.freeShippingOver)}.` : ''}</div>
+        <div class="note-box">الشحن بيتحسب في صفحة الدفع بعد ما تختار المحافظة. ${s.freeShippingOver ? `الشحن مجاني للطلبات فوق ${moneyHTML(s.freeShippingOver)}.` : ''}</div>
       </aside>
     </div>
   </div>`;
@@ -2344,7 +2352,7 @@ function cart() {
         const r = applyCoupon(code);
         const note = $('#couponNote', root);
         note.className = 'coupon-note' + (r.ok ? '' : ' bad');
-        note.textContent = r.message + (r.ok && r.discount ? ` — خصم ${money(r.discount)}` : '');
+        note.innerHTML = r.message + (r.ok && r.discount ? ` — خصم ${moneyHTML(r.discount)}` : '');
         if (r.ok) setTimeout(() => window.dispatchEvent(new HashChangeEvent('hashchange')), 500);
       });
     }
@@ -2397,11 +2405,11 @@ function checkout() {
 
       <aside class="summary" id="coSummary">
         <h3>ملخص الطلب</h3>
-        <div id="coLines">${lines.map(l => `<div class="sum-row"><span>${esc(l.product.name)} × ${l.qty}</span><b>${s.showPrices ? money(l.lineTotal) : '—'}</b></div>`).join('')}</div>
-        <div class="sum-row" style="border-top:1px solid var(--line-2);margin-top:8px;padding-top:10px"><span>الإجمالي قبل الشحن</span><b id="coSub">${s.showPrices ? money(t.subtotal) : '—'}</b></div>
+        <div id="coLines">${lines.map(l => `<div class="sum-row"><span>${esc(l.product.name)} × ${l.qty}</span><b>${s.showPrices ? moneyHTML(l.lineTotal) : '—'}</b></div>`).join('')}</div>
+        <div class="sum-row" style="border-top:1px solid var(--line-2);margin-top:8px;padding-top:10px"><span>الإجمالي قبل الشحن</span><b id="coSub">${s.showPrices ? moneyHTML(t.subtotal) : '—'}</b></div>
         <div class="sum-row"><span>الشحن</span><b id="coShip">يُحدد حسب المحافظة</b></div>
-        ${t.discount ? `<div class="sum-row"><span>الخصم</span><b style="color:var(--ok)">-${money(t.discount)}</b></div>` : ''}
-        <div class="sum-total"><span>الإجمالي</span><span id="coTotal">${s.showPrices ? money(t.total) : 'على واتساب'}</span></div>
+        ${t.discount ? `<div class="sum-row"><span>الخصم</span><b style="color:var(--ok)">-${moneyHTML(t.discount)}</b></div>` : ''}
+        <div class="sum-total"><span>الإجمالي</span><span id="coTotal">${s.showPrices ? moneyHTML(t.total) : 'على واتساب'}</span></div>
         <div class="note-box">بعد التأكيد هيتفتح واتساب برسالة فيها تفاصيل طلبك — ابعت الرسالة وهنرد عليك بتأكيد الشحن.</div>
       </aside>
     </div>
@@ -2417,11 +2425,11 @@ function checkout() {
 
       function refreshTotals() {
         const t2 = totals(gov.value || null);
-        $('#coShip', root).textContent = gov.value
-          ? (t2.shipping === 0 ? 'مجاني' : money(t2.shipping))
+        $('#coShip', root).innerHTML = gov.value
+          ? (t2.shipping === 0 ? 'مجاني' : moneyHTML(t2.shipping))
           : 'يُحدد حسب المحافظة';
-        $('#coTotal', root).textContent = s2.showPrices ? money(t2.total) : 'على واتساب';
-        if (t2.discount) $('#coSub', root).textContent = money(t2.subtotal);
+        $('#coTotal', root).innerHTML = s2.showPrices ? moneyHTML(t2.total) : 'على واتساب';
+        if (t2.discount) $('#coSub', root).innerHTML = moneyHTML(t2.subtotal);
       }
 
       gov.addEventListener('change', refreshTotals);
@@ -2491,10 +2499,10 @@ function orderDone(id) {
       <h1 style="font-size:22px">طلبك اتسجل — ${esc(o.id)}</h1>
       <p style="color:var(--muted);margin-top:8px;font-size:14.5px">لو رسالة واتساب مفتحتش، اضغط الزرار تحت وابعتلنا التفاصيل. هنأكد الطلب ونشحنه في 24 ساعة.</p>
       <div style="text-align:start;margin-top:20px;border-top:1px solid var(--line-2);padding-top:16px">
-        ${o.items.map(i => `<div class="sum-row"><span>${esc(i.name)} × ${i.qty}</span><b>${s.showPrices ? money(i.price * i.qty) : '—'}</b></div>`).join('')}
-        <div class="sum-row"><span>الشحن</span><b>${o.shipping ? money(o.shipping) : 'مجاني'}</b></div>
-        ${o.discount ? `<div class="sum-row"><span>الخصم</span><b style="color:var(--ok)">-${money(o.discount)}</b></div>` : ''}
-        <div class="sum-total"><span>الإجمالي</span><span>${s.showPrices ? money(o.total) : 'على واتساب'}</span></div>
+        ${o.items.map(i => `<div class="sum-row"><span>${esc(i.name)} × ${i.qty}</span><b>${s.showPrices ? moneyHTML(i.price * i.qty) : '—'}</b></div>`).join('')}
+        <div class="sum-row"><span>الشحن</span><b>${o.shipping ? moneyHTML(o.shipping) : 'مجاني'}</b></div>
+        ${o.discount ? `<div class="sum-row"><span>الخصم</span><b style="color:var(--ok)">-${moneyHTML(o.discount)}</b></div>` : ''}
+        <div class="sum-total"><span>الإجمالي</span><span>${s.showPrices ? moneyHTML(o.total) : 'على واتساب'}</span></div>
       </div>
       <a class="btn-wa-big" href="${waLink(orderMessage(o))}" target="_blank" rel="noopener">${icon('wa')} ابعت الطلب على واتساب</a>
       <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">
@@ -2691,12 +2699,12 @@ function overviewPanel() {
       <div class="stat"><b>${products.length}</b><span>منتج</span></div>
       <div class="stat"><b>${orders.length}</b><span>أوردر</span></div>
       <div class="stat"><b>${pending}</b><span>أوردر جديد</span></div>
-      <div class="stat"><b>${money(revenue)}</b><span>مبيعات مسلّمة</span></div>
+      <div class="stat"><b>${moneyHTML(revenue)}</b><span>مبيعات مسلّمة</span></div>
     </div>
     <div class="a-card">
       <h2>آخر الأوردرات <a class="a-btn" href="#/admin?tab=orders" data-tab-link="orders">الكل</a></h2>
       ${orders.length ? `<div style="overflow-x:auto"><table class="a-table"><thead><tr><th>رقم</th><th>العميل</th><th>الإجمالي</th><th>الحالة</th></tr></thead><tbody>
-        ${orders.slice(0, 5).map(o => `<tr><td>${esc(o.id)}</td><td>${esc(o.customer.name)}</td><td>${money(o.total)}</td><td><span class="status-pill ${statusOf(o.status).tone}">${esc(statusOf(o.status).name)}</span></td></tr>`).join('')}
+        ${orders.slice(0, 5).map(o => `<tr><td>${esc(o.id)}</td><td>${esc(o.customer.name)}</td><td>${moneyHTML(o.total)}</td><td><span class="status-pill ${statusOf(o.status).tone}">${esc(statusOf(o.status).name)}</span></td></tr>`).join('')}
       </tbody></table></div>` : '<p style="color:var(--muted);font-size:13px">لسه مفيش أوردرات. جرّب تعمل طلب من المتجر وهيظهر هنا.</p>'}
     </div>
     <div class="a-card">
@@ -2728,7 +2736,7 @@ function productsTable(list) {
       <td><div class="t-name"><span class="a-thumb">${productMedia(p)}</span><div><div>${esc(p.name)}</div><div style="font-size:11px;color:var(--muted-2)">${esc(p.nameAr || '')}</div></div></div></td>
       <td>${esc(getCategoryName(p.cat))}</td>
       <td>${esc(String(p.size))} ${esc(p.unit || 'مل')}</td>
-      <td>${money(p.price)}</td>
+      <td>${moneyHTML(p.price)}</td>
       <td>${p.stock === 0 ? '<span class="status-pill red">خلص</span>' : p.stock <= 3 ? `<span class="status-pill gold">${p.stock}</span>` : p.stock}</td>
       <td>${p.featured ? '★' : '—'}</td>
       <td><div class="a-row-actions">
@@ -2811,7 +2819,7 @@ function ordersPanel() {
         <td>${esc(o.id)}</td>
         <td style="font-size:11.5px;color:var(--muted-2)">${esc(fmtDate(o.createdAt))}</td>
         <td>${esc(o.customer.name)}<div style="font-size:11px;color:var(--muted-2)">${esc(o.customer.phone)}</div></td>
-        <td>${money(o.total)}</td>
+        <td>${moneyHTML(o.total)}</td>
         <td><select data-ostatus="${esc(o.id)}" class="a-input">
           ${ORDER_STATUS.map(s => `<option value="${esc(s.id)}" ${o.status === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}
         </select></td>
@@ -2959,10 +2967,10 @@ function bindPanel(panel, tab, redraw) {
           ${o.customer.notes ? `<div><b style="color:var(--cream)">ملاحظات:</b> ${esc(o.customer.notes)}</div>` : ''}
           <div><b style="color:var(--cream)">الدفع:</b> ${esc(PAYMENT_LABELS[o.payment] || o.payment)}</div>
           <hr style="border:0;border-top:1px solid var(--line-2);margin:12px 0">
-          ${o.items.map(i => `<div style="display:flex;justify-content:space-between"><span>${esc(i.name)} × ${i.qty}</span><span>${money(i.price * i.qty)}</span></div>`).join('')}
-          <div style="display:flex;justify-content:space-between"><span>الشحن</span><span>${money(o.shipping)}</span></div>
-          ${o.discount ? `<div style="display:flex;justify-content:space-between"><span>الخصم</span><span>-${money(o.discount)}</span></div>` : ''}
-          <div style="display:flex;justify-content:space-between;color:var(--gold-2);font-weight:700;margin-top:8px"><span>الإجمالي</span><span>${money(o.total)}</span></div>
+          ${o.items.map(i => `<div style="display:flex;justify-content:space-between"><span>${esc(i.name)} × ${i.qty}</span><span>${moneyHTML(i.price * i.qty)}</span></div>`).join('')}
+          <div style="display:flex;justify-content:space-between"><span>الشحن</span><span>${moneyHTML(o.shipping)}</span></div>
+          ${o.discount ? `<div style="display:flex;justify-content:space-between"><span>الخصم</span><span>-${moneyHTML(o.discount)}</span></div>` : ''}
+          <div style="display:flex;justify-content:space-between;color:var(--gold-2);font-weight:700;margin-top:8px"><span>الإجمالي</span><span>${moneyHTML(o.total)}</span></div>
         </div>`,
         footer: `<a class="btn btn-wa btn-sm" target="_blank" rel="noopener" href="https://wa.me/2${esc(String(o.customer.phone).replace(/^0/, ''))}">مراسلة العميل</a>`
       });
